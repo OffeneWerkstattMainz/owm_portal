@@ -6,13 +6,20 @@
         {% messages %}
     </div>
 
-    {% if votings %}
-        <article>
-            <header class="pico-background-slate">Bestehende Bieterrunden</header>
-            {% for voting in votings %}
-                <a role="button" href="{% url 'voting:manage' voting_id=voting.id %}">{{ voting.name }}</a>
-            {% endfor %}
-        </article>
+    {% if is_organizer %}
+        {% if votings %}
+            <article>
+                <header class="pico-background-slate">Bestehende Bieterrunden</header>
+                {% for voting in votings %}
+                    <a role="button" href="{% url 'voting:manage' voting_id=voting.id %}">{{ voting.name }}</a>
+                {% endfor %}
+            </article>
+        {% endif %}
+        <a role="button" href="{% url "voting:create" %}">Neue Bieterrunde anlegen</a>
+    {% elif user.is_authenticated %}
+        <p>Bieterrunden anlegen und leiten können nur Organisator*innen. Wende dich bitte an den Vorstand, wenn du eine Bieterrunde organisieren möchtest.</p>
+    {% else %}
+        <p>Zum Anlegen und Leiten einer Bieterrunde melde dich bitte an.</p>
+        <a role="button" href="{% url "accounts:login" %}?next={{ request.path|urlencode }}">Anmelden</a>
     {% endif %}
-    <a role="button" href="{% url "voting:create" %}">Neue Bieterrunde anlegen</a>
 {% endblock %}

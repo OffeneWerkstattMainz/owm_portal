@@ -38,10 +38,11 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "guest_user",
+    "mozilla_django_oidc",
     "qr_code",
     "django_htmx",
     "core",
+    "accounts",
     "voting",
     "signup",
     "django.forms",
@@ -106,8 +107,11 @@ AUTH_PASSWORD_VALIDATORS = [
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
-    "guest_user.backends.GuestBackend",
 ]
+
+LOGIN_URL = "accounts:login"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
 
 MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
 
@@ -172,8 +176,6 @@ def _get_version():
 
 PROJECT_VERSION = _get_version()
 
-CREATE_VOTING_ACCESS_CODE = os.environ.get("CREATE_VOTING_ACCESS_CODE")
-
 WEBLING_API_KEY = os.environ.get("WEBLING_API_KEY")
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -201,3 +203,29 @@ SIGNUP_NOTIFY_EMAILS = [
 SIGNUP_INTERVAL = int(os.environ.get("SIGNUP_INTERVAL", 120))
 SIGNUP_REMINDER_DAYS = int(os.environ.get("SIGNUP_REMINDER_DAYS", 3))
 SIGNUP_EXPIRY_DAYS = int(os.environ.get("SIGNUP_EXPIRY_DAYS", 14))
+
+
+# Single Sign-on über Authentik (OpenID Connect), siehe README
+# Ohne OIDC_RP_CLIENT_ID ist SSO aus und /konto/login/ zeigt ein lokales Anmeldeformular.
+OIDC_RP_CLIENT_ID = os.environ.get("OIDC_RP_CLIENT_ID", "")
+OIDC_RP_CLIENT_SECRET = os.environ.get("OIDC_RP_CLIENT_SECRET", "")
+OIDC_ENABLED = bool(OIDC_RP_CLIENT_ID)
+# Basis-URL von Authentik, z.B. https://auth.ow-mainz.de, und Slug der Anwendung dort
+AUTHENTIK_URL = os.environ.get("AUTHENTIK_URL", "").rstrip("/")
+AUTHENTIK_APP_SLUG = os.environ.get("AUTHENTIK_APP_SLUG", "owm-portal")
+OIDC_OP_AUTHORIZATION_ENDPOINT = f"{AUTHENTIK_URL}/application/o/authorize/"
+OIDC_OP_TOKEN_ENDPOINT = f"{AUTHENTIK_URL}/application/o/token/"
+OIDC_OP_USER_ENDPOINT = f"{AUTHENTIK_URL}/application/o/userinfo/"
+OIDC_OP_JWKS_ENDPOINT = f"{AUTHENTIK_URL}/application/o/{AUTHENTIK_APP_SLUG}/jwks/"
+OIDC_OP_LOGOUT_ENDPOINT = f"{AUTHENTIK_URL}/application/o/{AUTHENTIK_APP_SLUG}/end-session/"
+OIDC_OP_LOGOUT_URL_METHOD = "accounts.auth.provider_logout_url"
+OIDC_RP_SIGN_ALGO = "RS256"
+# "mitglied" ist ein eigener Scope in Authentik, der den Claim mit der Mitglieder ID liefert
+OIDC_RP_SCOPES = os.environ.get("OIDC_RP_SCOPES", "openid profile email mitglied")
+OIDC_STORE_ID_TOKEN = True
+OIDC_MEMBER_ID_CLAIM = os.environ.get("OIDC_MEMBER_ID_CLAIM", "mitglieder_id")
+# Authentik-Gruppen: Portal-Admins (Django-Admin) und Organisation der Bieterrunde
+OIDC_ADMIN_GROUP = os.environ.get("OIDC_ADMIN_GROUP", "portal-admins")
+OIDC_VOTING_ORGANIZER_GROUP = os.environ.get("OIDC_VOTING_ORGANIZER_GROUP", "bieterrunde-admins")
+if OIDC_ENABLED:
+    AUTHENTICATION_BACKENDS.append("accounts.auth.MemberOIDCBackend")

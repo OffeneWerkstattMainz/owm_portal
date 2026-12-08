@@ -7,10 +7,49 @@ Jede Aufgabe ist eine eigene Django-App:
 | App      | Pfad            | Zweck                                                   |
 |----------|-----------------|---------------------------------------------------------|
 | `core`   | `/`             | Startseite, gemeinsames Layout, statische Dateien       |
+| `accounts` | `/konto/`     | Login über Authentik (SSO), Verknüpfung Konto ↔ Mitglied |
 | `voting` | `/bieterrunde/` | Interaktive Bieterrunde (siehe unten)                   |
 | `signup` | `/anmeldung/`   | Double-Opt-In für das Webling-Anmeldeformular (s. u.)   |
 
 Das Django-Projektpaket (Settings, URLs, WSGI) liegt in `owm_portal/`.
+
+# Login (Authentik / OpenID Connect)
+
+Mitglieder melden sich über Authentik an (`/konto/login/`). Das Portal legt beim ersten Login ein
+Django-Konto mit einem Benutzerprofil (`UserProfile`) an und erkennt es danach an der Authentik-Benutzer-ID
+(`sub`), nie an der E-Mail-Adresse. Bei jedem Login übernimmt es aus den Claims:
+
+- Vor- und Nachname, E-Mail
+- die Webling-`Mitglieder ID` (Claim `OIDC_MEMBER_ID_CLAIM`, Standard `mitglieder_id`). Fehlt sie,
+  ist der Login möglich, Mitgliederdaten sind aber nicht zugänglich. Ist sie schon mit einem
+  anderen Konto verknüpft, wird der Login abgelehnt.
+- Gruppen: `OIDC_ADMIN_GROUP` (Standard `portal-admins`) wird Django-Superuser,
+  `OIDC_VOTING_ORGANIZER_GROUP` (Standard `bieterrunde-admins`) darf Bieterrunden anlegen und
+  leiten. Wird die Gruppe in Authentik entfernt, entfallen die Rechte beim nächsten Login.
+
+Einrichtung in Authentik:
+
+1. Property Mapping vom Typ „Scope Mapping“ mit Scope-Name `mitglied` anlegen, Ausdruck z. B.
+   `return {"mitglieder_id": request.user.attributes.get("mitglieder_id")}`. Das Attribut darf nur
+   von Admins pflegbar sein.
+2. OAuth2/OpenID-Provider anlegen (Client-Typ „Confidential“, Signatur RS256), Redirect URI
+   `https://<domain>/oidc/callback/`, Scopes `openid`, `profile`, `email` und `mitglied`.
+   Der Standard-Scope `profile` liefert die Gruppen im Claim `groups`.
+3. Anwendung mit Slug `AUTHENTIK_APP_SLUG` (Standard `owm-portal`) anlegen und dem Provider zuordnen.
+
+| Variable                      | Bedeutung                                                    |
+|-------------------------------|--------------------------------------------------------------|
+| `OIDC_RP_CLIENT_ID`, `OIDC_RP_CLIENT_SECRET` | Zugangsdaten des Providers. Ohne Client-ID ist SSO aus. |
+| `AUTHENTIK_URL`               | Basis-URL von Authentik, z. B. `https://auth.ow-mainz.de`    |
+| `AUTHENTIK_APP_SLUG`          | Slug der Anwendung in Authentik, Standard `owm-portal`       |
+| `OIDC_RP_SCOPES`              | Standard `openid profile email mitglied`                     |
+| `OIDC_MEMBER_ID_CLAIM`        | Claim mit der Mitglieder ID, Standard `mitglieder_id`        |
+| `OIDC_ADMIN_GROUP`            | Authentik-Gruppe für Portal-Admins, Standard `portal-admins` |
+| `OIDC_VOTING_ORGANIZER_GROUP` | Authentik-Gruppe für die Bieterrunde, Standard `bieterrunde-admins` |
+| `TRUST_PROXY_HEADERS`         | `1` hinter einem Proxy, der `X-Forwarded-Proto` setzt (z. B. Caddy) |
+
+Lokal ohne Authentik: `uv run python manage.py create_dev_member <name> --mitglieder-id 1
+--organizer` legt ein Konto mit Passwort an; `/konto/login/` zeigt dann ein Anmeldeformular.
 
 # Mitgliedsanmeldung (Double-Opt-In)
 
@@ -85,6 +124,19 @@ taggt `vX.Y.Z` auf `main`, legt ein GitHub-Release mit generierten Release Notes
 Image `ghcr.io/offenewerkstattmainz/owm-portal` mit den Tags `X.Y.Z`, `X.Y` und `latest`
 (Vorabversionen wie `1.0.0b1` bekommen nur ihren eigenen Tag). Von Hand gepushte `v*`-Tags baut
 die normale CI ebenfalls.
+
+## Umstellung auf Login (Version 2)
+
+Bieterrunden legen und leiten jetzt nur angemeldete Mitglieder der Authentik-Gruppe
+`OIDC_VOTING_ORGANIZER_GROUP` an; jede*r von ihnen sieht alle Bieterrunden. Gastkonten
+(`django-guest-user`) und `CREATE_VOTING_ACCESS_CODE` entfallen. Die Migration löscht die
+Gastkonten, die Bieterrunden bleiben erhalten (`Angelegt von` ist dann leer).
+
+Alte Bieterrunden vor dem Update sichern:
+
+```bash
+docker compose exec web python manage.py dumpdata voting --indent 2 > bieterrunden-export.json
+```
 
 ## Upgrade von der alten „bieterrunde“-Installation
 

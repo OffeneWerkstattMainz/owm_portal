@@ -116,6 +116,14 @@
     {% endblock %}
     <footer>
         <hr>
+        <small>
+            {% if user.is_authenticated %}
+                Angemeldet als {{ user.get_full_name|default:user.username }} |
+                <form method="post" action="{% url "accounts:logout" %}" style="display: inline">{% csrf_token %}<button type="submit" class="outline secondary" style="padding: 0 .4em; font-size: inherit; margin: 0">Abmelden</button></form> |
+            {% else %}
+                <a href="{% url "accounts:login" %}?next={{ request.path|urlencode }}">Anmelden</a> |
+            {% endif %}
+        </small>
         <small>Version {{ PROJECT_VERSION }} | Quelltext auf <a href="https://github.com/OffeneWerkstattMainz/owm-portal" class="bx bxl-github">GitHub</a></small>
     </footer>
 </main>

@@ -48,6 +48,10 @@ STORAGES = {
 }
 
 CSRF_COOKIE_SECURE = True
+
+if os.environ.get("TRUST_PROXY_HEADERS", "").lower() in ("1", "true", "yes"):
+    # Only safe behind a proxy that overwrites this header, like the bundled Caddy.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = True
 
 TASKS = {

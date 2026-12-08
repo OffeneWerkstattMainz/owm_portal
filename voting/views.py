@@ -3,7 +3,6 @@ import string
 from csv import DictWriter
 from http import HTTPStatus
 
-from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError
 from django.http import HttpResponse, HttpResponseForbidden
@@ -12,8 +11,8 @@ from django.utils import timezone
 from django.utils.formats import localize
 from django.utils.text import slugify
 from django_htmx.http import HttpResponseClientRefresh
-from guest_user.decorators import allow_guest_user
 
+from accounts.decorators import can_organize_votings, organizer_required
 from voting.forms import (
     VotingForm,
     VoteForm,
@@ -28,40 +27,32 @@ from voting.utils.hmac_auth import verify_member_token
 
 
 def get_voting_or_index(request, voting_id):
-    voting = Voting.objects.get(pk=voting_id)
-    if request.user != voting.owner:
-        messages.error(request, "Du bist nicht der Besitzer dieses Votings")
-        return redirect("voting:index")
-    return voting
+    # Access is checked by @organizer_required; every organizer may manage every voting.
+    return get_object_or_404(Voting, pk=voting_id)
 
 
 def index(request):
-    votings = Voting.objects.filter(owner=request.user) if request.user.is_authenticated else []
-    return render(request, "voting/index.html", dict(votings=votings))
+    is_organizer = can_organize_votings(request.user)
+    votings = Voting.objects.all() if is_organizer else []
+    return render(request, "voting/index.html", dict(votings=votings, is_organizer=is_organizer))
 
 
-@allow_guest_user()
+@organizer_required
 def voting_create(request):
     if request.method == "POST":
         form = VotingForm(request.POST)
         if form.is_valid():
             voting = form.save(commit=False)
-            voting.owner = request.user
+            voting.created_by = request.user
             voting.save()
             return redirect("voting:manage", voting.id)
         else:
             return render(request, "voting/voting_create.html", dict(form=form))
     else:
-        if (
-            settings.CREATE_VOTING_ACCESS_CODE
-            and request.GET.get("code") != settings.CREATE_VOTING_ACCESS_CODE
-        ):
-            messages.error(request, "Zugangscode benötigt.")
-            return redirect("voting:index")
         return render(request, "voting/voting_create.html", dict(form=VotingForm()))
 
 
-@allow_guest_user()
+@organizer_required
 def voting_manage(request, voting_id):
     voting = get_voting_or_index(request, voting_id)
     if isinstance(voting, HttpResponse):
@@ -83,7 +74,7 @@ def voting_info(request, voting_id):
     )
 
 
-@allow_guest_user()
+@organizer_required
 def voting_import_bids(request, voting_id):
     if not request.htmx:
         return redirect("voting:manage", voting_id)
@@ -114,7 +105,7 @@ def voting_import_bids(request, voting_id):
     )
 
 
-@allow_guest_user()
+@organizer_required
 def voting_new_round(request, voting_id):
     voting = get_voting_or_index(request, voting_id)
     if isinstance(voting, HttpResponse):
@@ -161,7 +152,7 @@ def voting_vote(request, voting_id, voting_round_id=None):
         )
 
 
-@allow_guest_user()
+@organizer_required
 def voting_export(request, voting_id: str, round_id: int = None):
     voting = get_voting_or_index(request, voting_id)
     if isinstance(voting, HttpResponse):
@@ -209,7 +200,7 @@ def _render_voters_list(request, voting):
     )
 
 
-@allow_guest_user()
+@organizer_required
 def voting_voters(request, voting_id):
     if not request.htmx:
         return redirect("voting:manage", voting_id)
@@ -219,7 +210,7 @@ def voting_voters(request, voting_id):
     return _render_voters_list(request, voting)
 
 
-@allow_guest_user()
+@organizer_required
 def voting_voter_add(request, voting_id):
     if not request.htmx:
         return redirect("voting:manage", voting_id)
@@ -253,7 +244,7 @@ def voting_voter_add(request, voting_id):
     )
 
 
-@allow_guest_user()
+@organizer_required
 def voting_voter_quick_add(request, voting_id):
     if not request.htmx:
         return redirect("voting:manage", voting_id)
@@ -280,7 +271,7 @@ def voting_voter_quick_add(request, voting_id):
     )
 
 
-@allow_guest_user()
+@organizer_required
 def voting_voter_edit(request, voting_id, voting_voter_id):
     if not request.htmx:
         return redirect("voting:manage", voting_id)
