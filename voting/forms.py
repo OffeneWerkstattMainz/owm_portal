@@ -31,7 +31,7 @@ class InvalidFormMixin:
 class VotingForm(InvalidFormMixin, ModelForm):
     class Meta:
         model = Voting
-        exclude = ["owner", "voters"]
+        exclude = ["created_by", "voters"]
         localized_fields = ["date"]
 
 

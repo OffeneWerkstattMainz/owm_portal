@@ -10,6 +10,7 @@ from django.db import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.models import Member
 from voting.models import Bid, Vote, Voter, Voting, VotingVoter
 from voting.utils.hmac_auth import compute_member_token, verify_member_token
 
@@ -28,7 +29,7 @@ def make_voting(owner, voter_count=2, total_count=2, budget_goal=Decimal("100"))
         name="Test Voting",
         budget_goal=budget_goal,
         total_count=total_count,
-        owner=owner,
+        created_by=owner,
         date=(timezone.now() + datetime.timedelta(days=5)),
     )
     for i in range(1, voter_count + 1):
@@ -54,7 +55,7 @@ def test_bids():
         name="Test Voting",
         budget_goal=100,
         total_count=2,
-        owner=owner,
+        created_by=owner,
         date=datetime.date(2024, 1, 1),
     )
     v1 = make_voter(1)
@@ -108,7 +109,7 @@ def test_bids_import_csv(csv_string, expected_bid_count, expected_voter_count, r
         name="Test Voting",
         budget_goal=100,
         total_count=10,
-        owner=owner,
+        created_by=owner,
         date=datetime.date(2024, 1, 1),
     )
 
@@ -130,7 +131,7 @@ def test_absent_voter_without_bids_gets_average():
         name="Test Voting",
         budget_goal=Decimal("100"),
         total_count=4,
-        owner=owner,
+        created_by=owner,
         date=datetime.date(2024, 1, 1),
     )
     v1 = make_voter(101)
@@ -164,7 +165,7 @@ def test_voter_leaves_between_rounds():
         name="Test Voting",
         budget_goal=Decimal("100"),
         total_count=2,
-        owner=owner,
+        created_by=owner,
         date=datetime.date(2024, 1, 1),
     )
     v1 = make_voter(201)
@@ -226,7 +227,7 @@ def test_new_round_raises_when_no_voters():
         name="Test Voting",
         budget_goal=100,
         total_count=2,
-        owner=owner,
+        created_by=owner,
         date=datetime.date(2024, 1, 1),
     )
     with pytest.raises(ValueError, match="Keine Teilnehmer"):
@@ -298,7 +299,10 @@ def test_hmac_token_compute_and_verify():
 
 @pytest.fixture
 def owner(db):
-    return User.objects.create_user("viewowner", password="pass")
+    """A Bieterrunde organizer."""
+    user = User.objects.create_user("viewowner", password="pass")
+    Member.objects.create(user=user, oidc_sub="sub-owner", is_voting_organizer=True)
+    return user
 
 
 @pytest.fixture
@@ -334,7 +338,7 @@ def test_voting_create_post_valid(client, owner):
         {"name": "Neue Runde", "budget_goal": "500", "total_count": "5", "date": "2024-01-01"},
     )
     assert response.status_code == 302
-    assert Voting.objects.filter(name="Neue Runde", owner=owner).exists()
+    assert Voting.objects.filter(name="Neue Runde", created_by=owner).exists()
 
 
 @pytest.mark.django_db
@@ -348,12 +352,38 @@ def test_voting_create_post_invalid(client, owner):
 
 
 @pytest.mark.django_db
-def test_get_voting_non_owner_redirects(client, voting):
+def test_manage_requires_organizer(client, voting):
     other = User.objects.create_user("other", password="pass")
+    Member.objects.create(user=other, oidc_sub="sub-other", mitglieder_id=7)
     client.force_login(other)
     response = client.get(reverse("voting:manage", args=[voting.id]))
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_manage_anonymous_redirects_to_login(client, voting):
+    response = client.get(reverse("voting:manage", args=[voting.id]))
     assert response.status_code == 302
-    assert response["Location"] == reverse("voting:index")
+    assert response["Location"].startswith(reverse("accounts:login"))
+
+
+@pytest.mark.django_db
+def test_any_organizer_manages_any_voting(client, voting):
+    other = User.objects.create_user("other_org", password="pass")
+    Member.objects.create(user=other, oidc_sub="sub-other-org", is_voting_organizer=True)
+    client.force_login(other)
+    response = client.get(reverse("voting:manage", args=[voting.id]))
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_create_requires_organizer(client):
+    response = client.get(reverse("voting:create"))
+    assert response.status_code == 302
+    plain = User.objects.create_user("plain", password="pass")
+    client.force_login(plain)
+    response = client.get(reverse("voting:create"))
+    assert response.status_code == 403
 
 
 @pytest.mark.django_db
@@ -666,15 +696,14 @@ def test_voter_edit_htmx(client, owner, voting):
 
 
 @pytest.mark.django_db
-def test_voter_management_owner_only(client, voting):
+def test_voter_management_organizer_only(client, voting):
     other = User.objects.create_user("other_vm", password="pass")
     client.force_login(other)
     response = client.get(
         reverse("voting:voters", args=[voting.id]),
         HTTP_HX_REQUEST="true",
     )
-    assert response.status_code == 302
-    assert response["Location"] == reverse("voting:index")
+    assert response.status_code == 403
 
 
 # ---------------------------------------------------------------------------

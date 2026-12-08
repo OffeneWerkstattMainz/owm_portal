@@ -14,7 +14,6 @@ classifiers = [
 dependencies = [
     "django>=5.0.3,<6",
     "django-htmx>=1.17.3,<2",
-    "django-guest-user>=0.5.5,<0.6",
     "django-qr-code>=4.0.1,<5",
     "django-click>=2.4.0,<3",
     "httpx>=0.27.0,<0.28",
@@ -22,6 +21,7 @@ dependencies = [
     "django-tasks>=0.12.0",
     "django-tasks-db>=0.12.0",
     "django-stubs<6",
+    "mozilla-django-oidc>=5.0.2,<6",
 ]
 
 [dependency-groups]

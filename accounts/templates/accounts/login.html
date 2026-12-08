@@ -1,0 +1,12 @@
+{% extends "core/base.html" %}
+{% block page-title %}Anmelden | {% endblock %}
+{% block content %}
+    <h1>Anmelden</h1>
+    <p><small>Lokale Anmeldung für die Entwicklung. Im Betrieb erfolgt die Anmeldung über Authentik.</small></p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form }}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit">Anmelden</button>
+    </form>
+{% endblock %}

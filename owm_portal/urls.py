@@ -4,7 +4,8 @@ from django.views.generic import RedirectView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("convert", include("guest_user.urls")),
+    path("oidc/", include("mozilla_django_oidc.urls")),
+    path("konto/", include(("accounts.urls", "accounts"), namespace="accounts")),
     path("bieterrunde/", include(("voting.urls", "voting"), namespace="voting")),
     path("anmeldung/", include(("signup.urls", "signup"), namespace="signup")),
     # The Bieterrunde used to live at the site root. Keep old links (e.g. registration links

@@ -1,0 +1,11 @@
+{% extends "core/base.html" %}
+{% block page-title %}Kein Zugriff | {% endblock %}
+{% block content %}
+    <h1>Kein Zugriff</h1>
+    {% if reason == "no_member" %}
+        <p>Dein Konto ist mit keinem Mitglied verknüpft. Bitte wende dich an den Vorstand, damit deine Mitglieder ID in deinem Konto hinterlegt wird.</p>
+    {% else %}
+        <p>Diese Seite ist nur für Organisator*innen der Bieterrunde. Wenn du eine Bieterrunde organisieren möchtest, wende dich bitte an den Vorstand.</p>
+    {% endif %}
+    <a role="button" href="{% url "core:index" %}">Zur Startseite</a>
+{% endblock %}
