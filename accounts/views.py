@@ -23,7 +23,7 @@ def login(request):
 
 @require_POST
 def logout(request):
-    if settings.OIDC_ENABLED and hasattr(request.user, "member"):
+    if settings.OIDC_ENABLED and hasattr(request.user, "profile"):
         return OIDCLogoutView.as_view()(request)
     auth.logout(request)
     return redirect(settings.LOGOUT_REDIRECT_URL)

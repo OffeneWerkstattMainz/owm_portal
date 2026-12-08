@@ -10,7 +10,7 @@ from django.db import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Member
+from accounts.models import UserProfile
 from voting.models import Bid, Vote, Voter, Voting, VotingVoter
 from voting.utils.hmac_auth import compute_member_token, verify_member_token
 
@@ -301,7 +301,7 @@ def test_hmac_token_compute_and_verify():
 def owner(db):
     """A Bieterrunde organizer."""
     user = User.objects.create_user("viewowner", password="pass")
-    Member.objects.create(user=user, oidc_sub="sub-owner", is_voting_organizer=True)
+    UserProfile.objects.create(user=user, oidc_sub="sub-owner", is_voting_organizer=True)
     return user
 
 
@@ -354,7 +354,7 @@ def test_voting_create_post_invalid(client, owner):
 @pytest.mark.django_db
 def test_manage_requires_organizer(client, voting):
     other = User.objects.create_user("other", password="pass")
-    Member.objects.create(user=other, oidc_sub="sub-other", mitglieder_id=7)
+    UserProfile.objects.create(user=other, oidc_sub="sub-other", mitglieder_id=7)
     client.force_login(other)
     response = client.get(reverse("voting:manage", args=[voting.id]))
     assert response.status_code == 403
@@ -370,7 +370,7 @@ def test_manage_anonymous_redirects_to_login(client, voting):
 @pytest.mark.django_db
 def test_any_organizer_manages_any_voting(client, voting):
     other = User.objects.create_user("other_org", password="pass")
-    Member.objects.create(user=other, oidc_sub="sub-other-org", is_voting_organizer=True)
+    UserProfile.objects.create(user=other, oidc_sub="sub-other-org", is_voting_organizer=True)
     client.force_login(other)
     response = client.get(reverse("voting:manage", args=[voting.id]))
     assert response.status_code == 200

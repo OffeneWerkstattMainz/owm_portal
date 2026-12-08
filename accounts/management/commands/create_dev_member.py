@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError
 from django.db import transaction
 
-from accounts.models import Member
+from accounts.models import UserProfile
 
 
 @djclick.command()
@@ -24,7 +24,7 @@ def command(username, password, mitglieder_id, organizer, admin):
         user = User.objects.create_user(
             username, password=password, is_staff=admin, is_superuser=admin
         )
-        Member.objects.create(
+        UserProfile.objects.create(
             user=user,
             oidc_sub=f"dev-{username}",
             mitglieder_id=mitglieder_id,

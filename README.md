@@ -16,7 +16,7 @@ Das Django-Projektpaket (Settings, URLs, WSGI) liegt in `owm_portal/`.
 # Login (Authentik / OpenID Connect)
 
 Mitglieder melden sich über Authentik an (`/konto/login/`). Das Portal legt beim ersten Login ein
-Django-Konto mit einem `Member`-Profil an und erkennt es danach an der Authentik-Benutzer-ID
+Django-Konto mit einem Benutzerprofil (`UserProfile`) an und erkennt es danach an der Authentik-Benutzer-ID
 (`sub`), nie an der E-Mail-Adresse. Bei jedem Login übernimmt es aus den Claims:
 
 - Vor- und Nachname, E-Mail

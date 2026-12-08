@@ -2,15 +2,15 @@ from django.conf import settings
 from django.db import models
 
 
-class Member(models.Model):
-    """Links a portal login to a club member in Webling.
+class UserProfile(models.Model):
+    """Profile of a portal login from Authentik, linking it to a club member in Webling.
 
     Holds no personal data besides the identifiers; name and email live on the ``User`` and are
     refreshed from the Authentik claims at every login.
     """
 
     user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, related_name="member", on_delete=models.CASCADE
+        settings.AUTH_USER_MODEL, related_name="profile", on_delete=models.CASCADE
     )
     oidc_sub = models.CharField(
         "OIDC Subject", max_length=255, unique=True, help_text="Benutzer-ID aus Authentik"
@@ -25,8 +25,8 @@ class Member(models.Model):
     )
 
     class Meta:
-        verbose_name = "Mitglied"
-        verbose_name_plural = "Mitglieder"
+        verbose_name = "Benutzerprofil"
+        verbose_name_plural = "Benutzerprofile"
         ordering = ["mitglieder_id"]
 
     def __str__(self):

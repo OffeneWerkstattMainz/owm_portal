@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from accounts.auth import MemberOIDCBackend, parse_mitglieder_id, provider_logout_url
 from accounts.decorators import can_organize_votings, member_required
-from accounts.models import Member
+from accounts.models import UserProfile
 
 
 def claims(**overrides):
@@ -45,15 +45,15 @@ def test_parse_mitglieder_id(value, expected):
 
 
 @pytest.mark.django_db
-def test_first_login_creates_user_and_member(backend):
+def test_first_login_creates_user_and_profile(backend):
     user = login_with(backend, claims())
     assert user.first_name == "Erika"
     assert user.email == "erika@example.org"
     assert not user.has_usable_password()
-    assert user.member.oidc_sub == "abc123"
-    assert user.member.mitglieder_id == 42
+    assert user.profile.oidc_sub == "abc123"
+    assert user.profile.mitglieder_id == 42
     assert not user.is_staff
-    assert not user.member.is_voting_organizer
+    assert not user.profile.is_voting_organizer
 
 
 @pytest.mark.django_db
@@ -65,32 +65,32 @@ def test_user_matched_by_sub_not_email(backend):
     assert again == first
     assert again.email == "new@example.org"
     assert again.last_name == "Neu"
-    assert Member.objects.count() == 2
+    assert UserProfile.objects.count() == 2
 
 
 @pytest.mark.django_db
 def test_groups_are_synced_at_every_login(backend):
     user = login_with(backend, claims(groups=["portal-admins"]))
-    assert user.is_staff and user.is_superuser and user.member.is_voting_organizer
+    assert user.is_staff and user.is_superuser and user.profile.is_voting_organizer
     user = login_with(backend, claims(groups=["bieterrunde-admins"]))
     assert not user.is_staff and not user.is_superuser
-    assert user.member.is_voting_organizer
+    assert user.profile.is_voting_organizer
     user = login_with(backend, claims(groups=[]))
-    assert not user.member.is_voting_organizer
+    assert not user.profile.is_voting_organizer
 
 
 @pytest.mark.django_db
 def test_missing_mitglieder_id_logs_in_without_member_link(backend):
     user = login_with(backend, claims(mitglieder_id=None))
     assert user is not None
-    assert user.member.mitglieder_id is None
+    assert user.profile.mitglieder_id is None
 
 
 @pytest.mark.django_db
 def test_mitglieder_id_of_another_account_is_refused(backend):
     login_with(backend, claims())
     assert login_with(backend, claims(sub="intruder")) is None
-    assert Member.objects.get(mitglieder_id=42).oidc_sub == "abc123"
+    assert UserProfile.objects.get(mitglieder_id=42).oidc_sub == "abc123"
 
 
 @pytest.mark.django_db
@@ -117,12 +117,12 @@ def test_member_required():
     assert view(request).status_code == 403
 
     no_id = User.objects.create_user("noid")
-    Member.objects.create(user=no_id, oidc_sub="noid")
+    UserProfile.objects.create(user=no_id, oidc_sub="noid")
     request.user = no_id
     assert view(request).status_code == 403
 
     member = User.objects.create_user("member")
-    Member.objects.create(user=member, oidc_sub="member", mitglieder_id=5)
+    UserProfile.objects.create(user=member, oidc_sub="member", mitglieder_id=5)
     request.user = member
     assert view(request).content == b"ok"
 
@@ -135,7 +135,7 @@ def test_can_organize_votings():
     assert not can_organize_votings(User.objects.create_user("plain"))
     assert can_organize_votings(User.objects.create_superuser("admin"))
     organizer = User.objects.create_user("org")
-    Member.objects.create(user=organizer, oidc_sub="org", is_voting_organizer=True)
+    UserProfile.objects.create(user=organizer, oidc_sub="org", is_voting_organizer=True)
     assert can_organize_votings(organizer)
 
 
@@ -172,7 +172,7 @@ def test_logout_member_ends_authentik_session(client, settings):
     settings.OIDC_ENABLED = True
     settings.OIDC_OP_LOGOUT_ENDPOINT = "https://auth.example/application/o/owm-portal/end-session/"
     user = User.objects.create_user("m")
-    Member.objects.create(user=user, oidc_sub="m", mitglieder_id=1)
+    UserProfile.objects.create(user=user, oidc_sub="m", mitglieder_id=1)
     client.force_login(user)
     response = client.post(reverse("accounts:logout"))
     assert response.status_code == 302

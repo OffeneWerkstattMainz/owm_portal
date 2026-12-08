@@ -5,7 +5,7 @@ from django.conf import settings
 from django.db import transaction
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
-from accounts.models import Member
+from accounts.models import UserProfile
 
 log = getLogger(__name__)
 
@@ -32,7 +32,9 @@ class MemberOIDCBackend(OIDCAuthenticationBackend):
         mitglieder_id = parse_mitglieder_id(claims.get(settings.OIDC_MEMBER_ID_CLAIM))
         if mitglieder_id is not None:
             conflict = (
-                Member.objects.filter(mitglieder_id=mitglieder_id).exclude(oidc_sub=sub).first()
+                UserProfile.objects.filter(mitglieder_id=mitglieder_id)
+                .exclude(oidc_sub=sub)
+                .first()
             )
             if conflict:
                 log.error(
@@ -45,13 +47,13 @@ class MemberOIDCBackend(OIDCAuthenticationBackend):
         return True
 
     def filter_users_by_claims(self, claims):
-        return self.UserModel.objects.filter(member__oidc_sub=claims["sub"])
+        return self.UserModel.objects.filter(profile__oidc_sub=claims["sub"])
 
     @transaction.atomic
     def create_user(self, claims):
         user = self.UserModel.objects.create_user(username=f"oidc-{claims['sub']}"[:150])
         user.set_unusable_password()
-        Member.objects.create(user=user, oidc_sub=claims["sub"])
+        UserProfile.objects.create(user=user, oidc_sub=claims["sub"])
         return self.update_user(user, claims)
 
     @transaction.atomic
@@ -68,10 +70,10 @@ class MemberOIDCBackend(OIDCAuthenticationBackend):
         user.is_superuser = is_admin
         user.save()
 
-        member = user.member
-        member.mitglieder_id = parse_mitglieder_id(claims.get(settings.OIDC_MEMBER_ID_CLAIM))
-        member.is_voting_organizer = is_admin or settings.OIDC_VOTING_ORGANIZER_GROUP in groups
-        member.save()
+        profile = user.profile
+        profile.mitglieder_id = parse_mitglieder_id(claims.get(settings.OIDC_MEMBER_ID_CLAIM))
+        profile.is_voting_organizer = is_admin or settings.OIDC_VOTING_ORGANIZER_GROUP in groups
+        profile.save()
         return user
 
 

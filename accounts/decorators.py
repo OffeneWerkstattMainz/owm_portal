@@ -3,16 +3,16 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import render
 
-from accounts.models import Member
+from accounts.models import UserProfile
 
 
-def get_member(user) -> Member | None:
-    """The member linked to ``user``, or None for anonymous users and plain Django accounts."""
+def get_profile(user) -> UserProfile | None:
+    """The SSO profile of ``user``, or None for anonymous users and plain Django accounts."""
     if not user.is_authenticated:
         return None
     try:
-        return user.member
-    except Member.DoesNotExist:
+        return user.profile
+    except UserProfile.DoesNotExist:
         return None
 
 
@@ -21,8 +21,8 @@ def can_organize_votings(user) -> bool:
         return False
     if user.is_superuser:
         return True
-    member = get_member(user)
-    return bool(member and member.is_voting_organizer)
+    profile = get_profile(user)
+    return bool(profile and profile.is_voting_organizer)
 
 
 def _deny(request, reason: str):
@@ -36,8 +36,8 @@ def member_required(view):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
-        member = get_member(request.user)
-        if member is None or member.mitglieder_id is None:
+        profile = get_profile(request.user)
+        if profile is None or profile.mitglieder_id is None:
             return _deny(request, "no_member")
         return view(request, *args, **kwargs)
 
